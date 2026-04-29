@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3 智能合約互動練習</title>
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.8.0/dist/web3.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { border: 1px solid #ccc; padding: 20px; border-radius: 8px; max-width: 500px; }
+        input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>我的第一個 Web3 網頁</h2>
+        <button id="connectBtn">連接 MetaMask</button>
+        <p id="status">目前狀態：未連接</p>
+
+        <hr>
+
+        <h3>目前合約內的變數：</h3>
+        <p id="currentData" style="font-weight: bold; color: blue;">讀取中...</p>
+        <button id="getBtn">重新讀取變數</button>
+
+        <hr>
+
+        <h3>修改變數：</h3>
+        <input type="text" id="newDataInput" placeholder="輸入新的字串">
+        <button id="setBtn">寫入區塊鏈 (需付 Gas)</button>
+    </div>
+
+    <script>
+        // ==========================================
+        // 請將以下兩個常數替換成你剛剛在 Remix 取得的資料
+        // ==========================================
+        const contractAddress = "0xA0481A0fFD99B5988E05D4b74ee5d89E4a4B7F6e";
+        const contractABI = [
+  {
+    "inputs": [
+      {
+        "internalType": "string",
+        "name": "_newData",
+        "type": "string"
+      }
+    ],
+    "name": "setData",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "getData",
+    "outputs": [
+      {
+        "internalType": "string",
+        "name": "",
+        "type": "string"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "myData",
+    "outputs": [
+      {
+        "internalType": "string",
+        "name": "",
+        "type": "string"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+]
+
+        let web3;
+        let myContract;
+        let userAccount;
+
+        // 1. 連接錢包
+        document.getElementById('connectBtn').addEventListener('click', async () => {
+            if (window.ethereum) {
+                web3 = new Web3(window.ethereum);
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    userAccount = accounts[0];
+                    document.getElementById('status').innerText = `已連接：${userAccount}`;
+
+                    // 初始化合約實例
+                    myContract = new web3.eth.Contract(contractABI, contractAddress);
+
+                    // 連線後自動讀取一次資料
+                    readData();
+                } catch (error) {
+                    console.error("使用者拒絕連接", error);
+                }
+            } else {
+                alert("請先安裝 MetaMask 擴充功能！");
+            }
+        });
+
+        // 2. 讀取區塊鏈變數
+        async function readData() {
+            if (!myContract) return;
+            try {
+                const result = await myContract.methods.getData().call();
+                document.getElementById('currentData').innerText = result;
+            } catch (error) {
+                console.error("讀取失敗", error);
+            }
+        }
+        document.getElementById('getBtn').addEventListener('click', readData);
+
+        // 3. 寫入區塊鏈變數
+        document.getElementById('setBtn').addEventListener('click', async () => {
+            if (!myContract || !userAccount) {
+                alert("請先連接錢包！");
+                return;
+            }
+            const newData = document.getElementById('newDataInput').value;
+            if (!newData) {
+                alert("請輸入內容！");
+                return;
+            }
+
+            try {
+                document.getElementById('status').innerText = "交易處理中，請在 MetaMask 確認...";
+                // 呼叫 setData 函式，必須指定 from 帳號
+                await myContract.methods.setData(newData).send({ from: userAccount });
+                document.getElementById('status').innerText = "交易成功！變數已更新。";
+                readData(); // 更新畫面上的值
+            } catch (error) {
+                console.error("交易失敗", error);
+                document.getElementById('status').innerText = "交易失敗或被取消。";
+            }
+        });
+    </script>
+</body>
+</html>
